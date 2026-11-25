@@ -6,7 +6,7 @@ export const PHONE = '+7 (926) 580-51-79';
 export const PHONE_HREF = 'tel:+79265805179';
 export const EMAIL = 'poligonsb@mail.ru';
 const navigation = [['Услуги', '/services'], ['О компании', '/about'], ['Лицензии', '/documents'], ['Контакты', '/contacts']];
-export function Brand() { return <Link to="/" className="brand" aria-label="СБ+ — на главную"><img src="./logo_SB+.png" alt="" width="46" height="46" /><span className="brand-name">СБ<span>+</span><small>Системы безопасности</small></span></Link>; }
+export function Brand({ reloadDocument = false }: { reloadDocument?: boolean }) { return <Link to="/" reloadDocument={reloadDocument} className="brand" aria-label="СБ+ — на главную"><img src="./logo_SB+.png" alt="" width="46" height="46" /><span className="brand-name">СБ<span>+</span><small>Системы безопасности</small></span></Link>; }
 function Header() {
   const [open, setOpen] = useState(false); const { pathname } = useLocation(); const toggleRef = useRef<HTMLButtonElement>(null);
   const [overScene, setOverScene] = useState(pathname === '/');

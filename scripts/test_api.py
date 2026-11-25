@@ -3,6 +3,7 @@ from pathlib import Path
 import copy
 import http.cookiejar
 import json
+import os
 import secrets
 import shutil
 import socket
@@ -19,6 +20,7 @@ TEST_ROOT.mkdir(parents=True)
 shutil.copytree(ROOT / 'build_source/public', TEST_ROOT, dirs_exist_ok=True, ignore=shutil.ignore_patterns('config.php'))
 KEY = secrets.token_hex(32)
 PASSWORD = secrets.token_urlsafe(24)
+ADMIN_PATH = '/manage-' + secrets.token_hex(16)
 config = "<?php return array('test_sqlite'=>'" + str(TEST_ROOT / 'test.sqlite').replace('\\', '/') + "','setup_key'=>'" + KEY + "');"
 (TEST_ROOT / 'api/config.php').write_text(config, encoding='utf-8')
 with socket.socket() as sock:
@@ -26,14 +28,14 @@ with socket.socket() as sock:
     port = sock.getsockname()[1]
 base = 'http://127.0.0.1:' + str(port)
 log = open(TEST_ROOT / 'php.log', 'w')
-process = subprocess.Popen([str(PHP), '-d', 'extension_dir=' + str(PHP.parent / 'ext'), '-d', 'extension=pdo_sqlite', '-d', 'extension=fileinfo', '-S', '127.0.0.1:' + str(port), '-t', str(TEST_ROOT)], stdout=log, stderr=log)
+process = subprocess.Popen([str(PHP), '-d', 'extension_dir=' + str(PHP.parent / 'ext'), '-d', 'extension=pdo_sqlite', '-d', 'extension=fileinfo', '-S', '127.0.0.1:' + str(port), '-t', str(TEST_ROOT)], stdout=log, stderr=log, env={**os.environ, 'SBPLUS_ADMIN_PATH': ADMIN_PATH})
 cookies = http.cookiejar.CookieJar()
 browser = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookies))
 csrf = ''
 checks = 0
 
-def call(action, body=None, token=True, raw=None, mime=None, opener=None):
-    headers = {}
+def call(action, body=None, token=True, raw=None, mime=None, opener=None, admin_path=ADMIN_PATH):
+    headers = {'X-SB-Admin-Path': admin_path} if admin_path is not None else {}
     if body is not None:
         raw = json.dumps(body).encode()
         headers['Content-Type'] = 'application/json'
@@ -64,6 +66,9 @@ try:
             time.sleep(.1)
     else: raise RuntimeError('Local PHP server did not start')
     check(status == 200 and not result['configured'], 'first-run status')
+    check(call('status', admin_path=None)[0] == 404, 'admin status requires the private path')
+    check(call('setup', {}, admin_path='/admin')[0] == 404, 'old admin path rejected')
+    check(call('content', admin_path=None)[0] == 200, 'public content available without the private path')
     csrf = result['csrf']
     check(call('admin-content')[0] == 401, 'anonymous admin read rejected')
     check(call('setup', {'setupKey': KEY, 'password': PASSWORD}, token=False)[0] == 403, 'missing CSRF rejected')

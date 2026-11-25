@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { useEffect, lazy, Suspense } from 'react';
 import { Layout } from './components/Layout';
 import { ContentProvider } from './context/ContentContext';
@@ -12,10 +12,10 @@ const ContactsPage = lazy(() => import('./pages/ContactsPage').then(module => ({
 const DocumentsPage = lazy(() => import('./pages/DocumentsPage').then(module => ({ default: module.DocumentsPage })));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(module => ({ default: module.PrivacyPage })));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
+
 function SiteRoutes() {
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [pathname]);
-  if (pathname === '/admin') return <Suspense fallback={<div className="page-loading">Открываем панель управления…</div>}><AdminPage /></Suspense>;
   return <Layout><Suspense fallback={<div className="page-loading" role="status">Открываем страницу…</div>}><Routes>
     <Route path="/" element={<HomePage />} /><Route path="/about" element={<AboutPage />} />
     <Route path="/services" element={<ServicesPage />} /><Route path="/services/:id" element={<ServiceDetailPage />} />
@@ -25,4 +25,12 @@ function SiteRoutes() {
     <Route path="*" element={<NotFoundPage />} />
   </Routes></Suspense></Layout>;
 }
-export default function App() { return <HashRouter><ContentProvider><SiteRoutes /></ContentProvider></HashRouter>; }
+
+export default function App() {
+  const privateEntry = document.querySelector('meta[name="sb-admin-entry"]');
+  return <BrowserRouter><ContentProvider>
+    {privateEntry
+      ? <Suspense fallback={<div className="page-loading" role="status">Открываем панель управления…</div>}><AdminPage /></Suspense>
+      : <SiteRoutes />}
+  </ContentProvider></BrowserRouter>;
+}

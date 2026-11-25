@@ -1,5 +1,7 @@
 <?php
 if (!defined('SB_API_ENTRY')) { http_response_code(404); exit; }
+define('SB_ADMIN_ACCESS', true);
+require __DIR__ . '/admin-access.php';
 // PHP 8.2+ and MySQL/MariaDB. All writes require a session and CSRF token.
 ini_set('display_errors', '0');
 header('X-Content-Type-Options: nosniff');
@@ -15,9 +17,6 @@ function respond($data, $status = 200) {
     exit;
 }
 function fail($message, $status = 400) { respond(array('error' => $message), $status); }
-function secure_request() {
-    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
-}
 function require_secure() {
     $local = PHP_SAPI === 'cli-server' && in_array($_SERVER['REMOTE_ADDR'] ?? '', array('127.0.0.1', '::1'), true);
     if (!secure_request() && !$local) fail('Откройте панель управления по HTTPS.', 403);
@@ -145,6 +144,11 @@ function store_upload($storage) {
 }
 try {
     $action = isset($_GET['action']) ? $_GET['action'] : '';
+    if ($action !== 'content' && $action !== 'file') {
+        header('Referrer-Policy: no-referrer');
+        if (!admin_path_matches($_SERVER['HTTP_X_SB_ADMIN_PATH'] ?? null)) fail('Страница не найдена.', 404);
+        require_secure();
+    }
     // Uploads are stored behind an executable PHP guard and served only through this route.
     if ($action === 'file') {
         $id = isset($_GET['id']) ? $_GET['id'] : '';
@@ -183,7 +187,6 @@ try {
         unset($content['revision']);
         respond($content);
     }
-    require_secure();
     ini_set('session.use_strict_mode', '1');
     session_name('sb_admin_session');
     session_set_cookie_params(array('lifetime' => 0, 'path' => '/', 'secure' => secure_request(), 'httponly' => true, 'samesite' => 'Strict'));

@@ -8,7 +8,12 @@ import './adminDocuments.css';
 
 type AuthStatus = { configured: boolean; authenticated: boolean; csrf: string };
 const fileTypes = '.pdf,.jpg,.jpeg,.png,.webp';
-const adminUrl = 'https://poligonsb.ru/#/admin';
+
+function adminApi<T>(action: string, options?: RequestInit) {
+  const headers = new Headers(options?.headers);
+  headers.set('X-SB-Admin-Path', window.location.pathname);
+  return api<T>(action, { ...options, headers });
+}
 
 export default function AdminPage() {
   const { reload } = useContent();
@@ -29,9 +34,9 @@ export default function AdminPage() {
     setLoading(true);
     setError('');
     try {
-      const status = await api<AuthStatus>('status');
+      const status = await adminApi<AuthStatus>('status');
       setAuth(status);
-      setDocuments(status.authenticated ? (await api<SiteContent>('admin-content')).licenses : null);
+      setDocuments(status.authenticated ? (await adminApi<SiteContent>('admin-content')).licenses : null);
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -61,9 +66,9 @@ export default function AdminPage() {
 
   function send<T>(action: string, body: FormData | Record<string, unknown> = {}) {
     const headers = new Headers({ 'X-CSRF-Token': auth?.csrf ?? '' });
-    if (body instanceof FormData) return api<T>(action, { method: 'POST', headers, body });
+    if (body instanceof FormData) return adminApi<T>(action, { method: 'POST', headers, body });
     headers.set('Content-Type', 'application/json');
-    return api<T>(action, { method: 'POST', headers, body: JSON.stringify(body) });
+    return adminApi<T>(action, { method: 'POST', headers, body: JSON.stringify(body) });
   }
 
   function signIn(event: FormEvent<HTMLFormElement>) {
@@ -116,16 +121,15 @@ export default function AdminPage() {
   }
 
   const firstRun = auth && !auth.configured;
-  const publicHost = ['poligonsb.ru', 'www.poligonsb.ru'].includes(location.hostname);
   const status = error && <div className="notice admin-error" role="alert">{error}</div>;
 
   return <div className="admin-shell">
     <Helmet><title>Управление документами | СБ+</title><meta name="robots" content="noindex,nofollow"/></Helmet>
     <header className="admin-header">
       <div className="container admin-header-inner">
-        <Brand/>
+        <Brand reloadDocument/>
         <div className="admin-header-actions">
-          <Link to="/documents" className="text-link">Реестр на сайте<ArrowUpRight size={16}/></Link>
+          <Link reloadDocument to="/documents" className="text-link">Реестр на сайте<ArrowUpRight size={16}/></Link>
           {auth?.authenticated && <button className="button button-outline button-small" type="button" disabled={busy} onClick={signOut}><LogOut size={16}/>Выйти</button>}
         </div>
       </div>
@@ -141,7 +145,6 @@ export default function AdminPage() {
           <label>Пароль<input name="password" type="password" autoComplete={firstRun ? 'new-password' : 'current-password'} minLength={12} maxLength={72} required/></label>
           <button className="button" disabled={busy}><KeyRound size={17}/>{firstRun ? 'Создать пароль' : 'Войти'}</button>
         </form> : <div className="admin-document-actions">
-          {publicHost && location.protocol === 'http:' && <a className="text-link" href={adminUrl}>Открыть по HTTPS<ArrowUpRight size={16}/></a>}
           <button className="button button-outline" type="button" onClick={() => void refresh()}>Повторить проверку</button>
         </div>}
       </div>
