@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ArrowUpRight, FileText, KeyRound, LogOut, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUpRight, FileText, KeyRound, LogOut, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { Brand } from '../components/Layout';
 import { api, type License, type SiteContent, useContent } from '../context/ContentContext';
 import './adminDocuments.css';
 
 type AuthStatus = { configured: boolean; authenticated: boolean; csrf: string };
 const fileTypes = '.pdf,.jpg,.jpeg,.png,.webp';
+const documentSections = [
+  { value: 'all', label: 'Все' },
+  { value: 'company', label: 'Документы СБ+' },
+  { value: 'archive', label: 'Архив' },
+] as const;
+type DocumentSection = (typeof documentSections)[number]['value'];
 
 function adminApi<T>(action: string, options?: RequestInit) {
   const headers = new Headers(options?.headers);
@@ -18,7 +24,8 @@ function adminApi<T>(action: string, options?: RequestInit) {
 export default function AdminPage() {
   const { reload } = useContent();
   const [auth, setAuth] = useState<AuthStatus | null>(null);
-  const [documents, setDocuments] = useState<License[] | null>(null);
+  const [registry, setRegistry] = useState<SiteContent | null>(null);
+  const [section, setSection] = useState<DocumentSection>('all');
   const [draftId, setDraftId] = useState('');
   const [removing, setRemoving] = useState<License | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,6 +36,11 @@ export default function AdminPage() {
   const titleInput = useRef<HTMLInputElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const adding = draftId !== '';
+  const documents = registry?.licenses ?? [];
+  const archiveEnabled = registry?.archiveEnabled !== false;
+  const archiveCount = documents.filter(document => document.archived).length;
+  const counts = { all: documents.length, company: documents.length - archiveCount, archive: archiveCount };
+  const currentDocuments = section === 'all' ? documents : documents.filter(document => document.archived === (section === 'archive'));
 
   async function refresh() {
     setLoading(true);
@@ -36,7 +48,7 @@ export default function AdminPage() {
     try {
       const status = await adminApi<AuthStatus>('status');
       setAuth(status);
-      setDocuments(status.authenticated ? (await adminApi<SiteContent>('admin-content')).licenses : null);
+      setRegistry(status.authenticated ? await adminApi<SiteContent>('admin-content') : null);
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -86,7 +98,7 @@ export default function AdminPage() {
     void run(async () => {
       await send('logout');
       setDraftId('');
-      setDocuments(null);
+      setRegistry(null);
       setAuth(null);
       await refresh();
     });
@@ -96,6 +108,7 @@ export default function AdminPage() {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     values.set('id', draftId);
+    const archived = values.get('archived') === '1';
     const file = values.get('file');
     if (!(file instanceof File) || !file.size || file.size > 8 * 1024 * 1024) {
       setError('Выберите файл размером до 8 МБ.');
@@ -103,9 +116,29 @@ export default function AdminPage() {
     }
     void run(async () => {
       const result = await send<SiteContent>('add-document', values);
-      setDocuments(result.licenses);
+      setRegistry(result);
       setDraftId('');
-      setMessage('Документ добавлен на сайт.');
+      if (section !== 'all') setSection(archived ? 'archive' : 'company');
+      setMessage(archived ? 'Документ добавлен в архив.' : 'Документ добавлен в раздел «Документы СБ+».');
+      await reload();
+    });
+  }
+
+  function moveDocument(document: License) {
+    const archived = !document.archived;
+    void run(async () => {
+      const result = await send<SiteContent>('move-document', { id: document.id, archived });
+      setRegistry(result);
+      setMessage(archived ? 'Документ перенесён в архив.' : 'Документ возвращён в раздел «Документы СБ+».');
+      await reload();
+    });
+  }
+
+  function setArchiveVisibility(enabled: boolean) {
+    void run(async () => {
+      const result = await send<SiteContent>('set-archive', { enabled });
+      setRegistry(result);
+      setMessage(enabled ? 'Архив виден посетителям сайта.' : 'Архив скрыт на сайте.');
       await reload();
     });
   }
@@ -113,7 +146,7 @@ export default function AdminPage() {
   function removeDocument(document: License) {
     void run(async () => {
       const result = await send<SiteContent>('remove-document', { id: document.id });
-      setDocuments(result.licenses);
+      setRegistry(result);
       deleteDialog.current?.close();
       setMessage('Документ удалён с сайта.');
       await reload();
@@ -151,14 +184,24 @@ export default function AdminPage() {
     </main> : <main className="container admin-main admin-documents">
       <div className="admin-documents-heading">
         <h1>Лицензии и сертификаты</h1>
-        {!adding && documents && <button className="button" type="button" onClick={() => { setError(''); setMessage(''); setDraftId(crypto.randomUUID()); }}><Plus size={18}/>Добавить документ</button>}
+        {!adding && registry && <button className="button" type="button" disabled={busy} onClick={() => { setError(''); setMessage(''); setDraftId(crypto.randomUUID()); }}><Plus size={18}/>Добавить документ</button>}
       </div>
       {!removing && status}
       {message && <p className="admin-documents-success" role="status">{message}</p>}
+      {registry && <div className="admin-archive-settings">
+        <label className="admin-archive-toggle">
+          <input type="checkbox" checked={archiveEnabled} aria-describedby="admin-archive-hint" disabled={busy} onChange={event => setArchiveVisibility(event.currentTarget.checked)}/>
+          Показывать архив на сайте
+        </label>
+        <p id="admin-archive-hint">Архивные документы всегда доступны в этой панели.</p>
+      </div>}
       {adding && <form className="admin-editor admin-document-form" onSubmit={addDocument}>
         <h2>Добавление документа</h2>
         <label>Название<input ref={titleInput} name="title" placeholder="Например, лицензия МЧС" maxLength={150} required disabled={busy}/></label>
         <label>Номер <span>необязательно</span><input name="number" maxLength={75} disabled={busy}/></label>
+        <label>Раздел<select name="archived" defaultValue={section === 'archive' ? '1' : '0'} disabled={busy}>
+          <option value="0">Документы СБ+</option><option value="1">Архив</option>
+        </select></label>
         <label>Файл <span>PDF, JPG, PNG или WebP до 8 МБ</span><input name="file" type="file" accept={fileTypes} required disabled={busy}/></label>
         <div className="admin-document-actions">
           <button className="button" disabled={busy}>{busy ? 'Загружаем…' : 'Добавить на сайт'}</button>
@@ -166,17 +209,27 @@ export default function AdminPage() {
         </div>
       </form>}
       {loading && <p role="status">Загружаем документы…</p>}
-      {!loading && !documents && <button className="button button-outline" type="button" onClick={() => void refresh()}>Обновить список</button>}
-      {documents && (documents.length > 0 ? <ul className="admin-list admin-document-list">
-        {documents.map(document => <li className="admin-item" key={document.id}>
+      {!loading && !registry && <button className="button button-outline" type="button" onClick={() => void refresh()}>Обновить список</button>}
+      {registry && <>
+        <div className="inner-pills admin-document-filters" role="group" aria-label="Разделы документов">
+          {documentSections.map(({ value, label }) => <button key={value} type="button" aria-pressed={section === value} onClick={() => setSection(value)}>{label} <small>{counts[value]}</small></button>)}
+        </div>
+        {currentDocuments.length ? <ul className="admin-list admin-document-list">
+        {currentDocuments.map(document => <li className="admin-item" key={document.id}>
           <div className="admin-item-icon"><FileText size={23} aria-hidden="true"/></div>
           <div className="admin-item-info">
             <a href={document.file} target="_blank" rel="noreferrer">{document.title}<ArrowUpRight size={14} aria-hidden="true"/></a>
-            {(document.number || document.archived || !document.published) && <span>{[document.number && `№ ${document.number}`, document.archived && 'Архив', !document.published && 'Скрыт'].filter(Boolean).join(' · ')}</span>}
+            <span>{[document.number && `№ ${document.number}`, document.archived ? 'Архив' : 'Документы СБ+', !document.published && 'Скрыт'].filter(Boolean).join(' · ')}</span>
           </div>
-          <button className="button button-outline danger-button" type="button" disabled={busy} aria-label={`Удалить «${document.title}»`} onClick={() => { setError(''); setMessage(''); setRemoving(document); }}><Trash2 size={16}/>Удалить</button>
+          <div className="admin-document-actions">
+            <button className="button button-outline" type="button" disabled={busy} onClick={() => moveDocument(document)}>
+              {document.archived ? <><ArchiveRestore size={16}/>Из архива</> : <><Archive size={16}/>В архив</>}
+            </button>
+            <button className="button button-outline danger-button" type="button" disabled={busy} aria-label={`Удалить «${document.title}»`} onClick={() => { setError(''); setMessage(''); setRemoving(document); }}><Trash2 size={16}/>Удалить</button>
+          </div>
         </li>)}
-      </ul> : <p className="admin-document-empty">Документов пока нет.</p>)}
+        </ul> : <p className="admin-document-empty">В этом разделе пока нет документов.</p>}
+      </>}
       {removing && <dialog ref={deleteDialog} className="admin-delete-dialog" aria-labelledby="admin-delete-title" onCancel={event => { if (busy) event.preventDefault(); }} onClose={() => setRemoving(null)}>
         <h2 id="admin-delete-title">Удалить документ?</h2>
         <p>«{removing.title}» исчезнет из реестра на сайте.</p>

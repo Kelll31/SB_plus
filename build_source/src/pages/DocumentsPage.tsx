@@ -33,24 +33,27 @@ export function DocumentsPage() {
   const [scope, setScope] = useState<Scope>('all');
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<License | null>(null);
-  const published = content.licenses.filter(item => item.published);
+  const archiveEnabled = content.archiveEnabled !== false;
+  const published = content.licenses.filter(item => item.published && (archiveEnabled || !item.archived));
+  const previewDocument = preview && published.find(item => item.id === preview.id);
+  useEffect(() => { if (preview && !previewDocument) setPreview(null); }, [preview, previewDocument]);
   const archives = published.filter(item => item.archived).length;
   const counts: Record<Scope, number> = { all: published.length, archive: archives, company: published.length - archives };
   const scopes: { value: Scope; label: string }[] = [{ value: 'all', label: 'Все' }, { value: 'company', label: 'Документы СБ+' }, { value: 'archive', label: 'Архив' }];
-  const results = published.filter(item => (scope === 'all' || item.archived === (scope === 'archive')) &&
+  const results = published.filter(item => (!archiveEnabled || scope === 'all' || item.archived === (scope === 'archive')) &&
     normalize(`${item.title} ${item.number} ${item.description}`).includes(normalize(query)))
     .sort((a, b) => Number(a.archived) - Number(b.archived));
   return <div className="inner-page documents-page">
-    <Seo title="Лицензии и документы" description="Реестр опубликованных документов СБ+ и архивных материалов. Поиск по названию и номеру."/>
+    <Seo title="Лицензии и документы" description="Реестр опубликованных документов СБ+. Поиск по названию и номеру."/>
     <SectionHero current="Лицензии"
       title={<>Лицензии <span>и документы</span></>}
-      description="Опубликованные документы СБ+ и материалы с прежнего сайта. Архивные документы отмечены отдельно."
-      aside={<div className="registry-counts"><div><strong>{counts.company}</strong><span>Документы СБ+</span></div><div><strong>{counts.archive}</strong><span>В архиве</span></div></div>}/>
+      description={archiveEnabled ? 'Опубликованные документы СБ+ и материалы с прежнего сайта. Архивные документы отмечены отдельно.' : 'Опубликованные лицензии и сертификаты СБ+.'}
+      aside={<div className="registry-counts"><div><strong>{counts.company}</strong><span>Документы СБ+</span></div>{archiveEnabled && <div><strong>{counts.archive}</strong><span>В архиве</span></div>}</div>}/>
     <div className="container inner-section">
       <section className="registry" aria-label="Поиск и просмотр документов">
-        <div className="registry-toolbar"><div className="inner-pills" role="group" aria-label="Раздел реестра">
+        <div className="registry-toolbar">{archiveEnabled && <div className="inner-pills" role="group" aria-label="Раздел реестра">
           {scopes.map(({ value, label }) => <button type="button" key={value} aria-pressed={scope === value} onClick={() => setScope(value)}>{label} <small>{counts[value]}</small></button>)}
-        </div><label className="inner-search"><Search size={19} aria-hidden="true"/><input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label="Поиск документов" placeholder="Название или номер"/></label></div>
+        </div>}<label className="inner-search"><Search size={19} aria-hidden="true"/><input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label="Поиск документов" placeholder="Название или номер"/></label></div>
         <div className="registry-columns" aria-hidden="true"><span>Документ</span><span>Раздел</span><span>Просмотр</span></div>
         {results.length ? <ul className="registry-list">{results.map(item => <li key={item.id}>
           <div className="registry-file"><span className="registry-file-icon"><FileText size={21} aria-hidden="true"/></span><div><h2>{item.title}</h2>{item.number && <p>№ {item.number}</p>}{item.description && <p>{item.description}</p>}</div></div>
@@ -61,10 +64,10 @@ export function DocumentsPage() {
         </div>}
         {fallback && <p className="directory-message" role="status">Сервер временно не ответил. Показана сохранённая копия реестра.</p>}
       </section>
-      <aside className="registry-foot"><Archive size={23} aria-hidden="true"/><div><h2>О документах из архива</h2><p>Архивные материалы не подтверждают наличие действующих допусков. Документы для конкретного проекта можно запросить у компании.</p></div>
+      {archiveEnabled && <aside className="registry-foot"><Archive size={23} aria-hidden="true"/><div><h2>О документах из архива</h2><p>Архивные материалы не подтверждают наличие действующих допусков. Документы для конкретного проекта можно запросить у компании.</p></div>
         <Link className="button button-outline" to="/contacts?topic=documents">Запросить документы<ArrowUpRight size={17}/></Link>
-      </aside>
+      </aside>}
     </div>
-    {preview && <DocumentPreview key={preview.id} document={preview} onClose={() => setPreview(null)}/>}
+    {previewDocument && <DocumentPreview key={previewDocument.id} document={previewDocument} onClose={() => setPreview(null)}/>}
   </div>;
 }

@@ -16,6 +16,38 @@
   line-height: 1.12;
 }
 
+.admin-archive-settings {
+  margin-bottom: 22px;
+  padding: 16px 19px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--paper);
+}
+
+.admin-archive-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-archive-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+
+.admin-archive-settings p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.admin-document-filters {
+  margin-bottom: 12px;
+}
+
 .admin-document-form {
   margin-bottom: 26px;
 }
@@ -113,8 +145,7 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .admin-document-list .button {
+  .admin-document-list .admin-document-actions {
     grid-column: 2;
-    justify-self: start;
   }
 }

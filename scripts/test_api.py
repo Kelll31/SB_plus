@@ -116,9 +116,40 @@ try:
     check(call('add-document', raw=multipart('scan.jpg', 'image/jpeg', scan), mime=mime)[0] == 400, 'missing document title rejected')
     status, added, _ = call('add-document', raw=new_document, mime=mime)
     new_doc = added['licenses'][0]
-    check(status == 200 and new_doc['number'] == '456' and new_doc in call('content')[1]['licenses'], 'document upload and publication in one request')
+    check(status == 200 and new_doc['number'] == '456' and new_doc['archived'] is False and new_doc in call('content')[1]['licenses'], 'document upload defaults to the company section')
     check(call('add-document', raw=new_document, mime=mime)[1] == added, 'upload retry does not duplicate the document')
     check(call('file&id=' + new_doc['file'].split('id=')[1])[1] == scan, 'published scan opens from its public URL')
+    document_move = {'id': new_doc['id'], 'archived': True}
+    check(call('move-document', document_move, token=False)[0] == 403, 'moving a document requires CSRF')
+    check(call('move-document', {**document_move, 'archived': 'yes'})[0] == 400, 'moving rejects invalid section')
+    check(call('move-document', {'id': 'already-removed', 'archived': True})[0] == 404, 'moving rejects a removed document')
+    status, moved, _ = call('move-document', document_move)
+    archived_doc = {**new_doc, 'archived': True}
+    check(status == 200 and moved['licenses'] == [archived_doc, *added['licenses'][1:]], 'move to archive preserves the file, order and other entries')
+    check(call('move-document', document_move)[1] == moved, 'retrying a move preserves the registry revision')
+    check(archived_doc in call('content')[1]['licenses'], 'archive appears in public content by default')
+    check(call('set-archive', {'enabled': False}, token=False)[0] == 403, 'setting archive visibility requires CSRF')
+    check(call('set-archive', {'enabled': '0'})[0] == 400, 'archive visibility must be a boolean')
+    status, hidden, _ = call('set-archive', {'enabled': False})
+    public = call('content', admin_path=None)[1]
+    check(status == 200 and public['archiveEnabled'] is False and public['licenses'] == [
+        item for item in moved['licenses'] if item['published'] and not item['archived']
+    ], 'disabled archive omits archived documents from public content')
+    check(call('admin-content')[1]['licenses'] == moved['licenses'], 'hidden archive stays available to the administrator')
+    check(call('set-archive', {'enabled': False})[1] == hidden, 'retrying archive visibility preserves the registry revision')
+    legacy_save = {key: value for key, value in hidden.items() if key != 'archiveEnabled'}
+    check(call('save', legacy_save)[1]['archiveEnabled'] is False, 'saving older content preserves archive visibility')
+    direct_archive_id = str(uuid.uuid4())
+    direct_archive = multipart('archive.jpg', 'image/jpeg', scan, id=direct_archive_id, title='Архивный сертификат', archived='1')
+    status, direct_result, _ = call('add-document', raw=direct_archive, mime=mime)
+    check(status == 200 and direct_result['licenses'][0]['archived'] is True and direct_result['licenses'][0] not in call('content')[1]['licenses'],
+          'upload straight into a hidden archive')
+    status, recovered_archive, _ = call('set-archive', {'enabled': True})
+    check(status == 200 and recovered_archive['archiveEnabled'] is True and archived_doc in call('content')[1]['licenses'],
+          'enabling archive restores public records')
+    check(call('remove-document', {'id': direct_archive_id})[0] == 200, 'directly archived document can be removed')
+    status, restored, _ = call('move-document', {'id': new_doc['id'], 'archived': False})
+    check(status == 200 and restored['licenses'] == added['licenses'], 'document can be returned to the company section')
     check(call('remove-document', {'id':new_doc['id']}, token=False)[0] == 403, 'document removal requires CSRF')
     status, removed, _ = call('remove-document', {'id':new_doc['id']})
     check(status == 200 and removed['licenses'] == content['licenses'] and removed['posts'] == content['posts'], 'removal keeps all other content')

@@ -99,6 +99,9 @@ function get_content($pdo) {
     if (!is_array($seed)) throw new RuntimeException('Invalid seed');
     return $seed;
 }
+function archive_enabled($content) {
+    return ($content['archiveEnabled'] ?? true) !== false;
+}
 function write_lock($storage) {
     $lock = fopen($storage . '/write-lock.php', 'c+');
     if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('Content lock unavailable');
@@ -182,7 +185,11 @@ try {
     $passwordHash = $pdo->query('SELECT password_hash FROM sb_admin WHERE id = 1')->fetchColumn();
     if ($action === 'content') {
         $content = get_content($pdo);
-        $content['licenses'] = array_values(array_filter($content['licenses'], function($x) { return !empty($x['published']); }));
+        $archiveEnabled = archive_enabled($content);
+        $content['archiveEnabled'] = $archiveEnabled;
+        $content['licenses'] = array_values(array_filter($content['licenses'], function($license) use ($archiveEnabled) {
+            return !empty($license['published']) && ($archiveEnabled || empty($license['archived']));
+        }));
         $content['posts'] = array_values(array_filter($content['posts'], function($x) { return !empty($x['published']); }));
         unset($content['revision']);
         respond($content);
@@ -239,6 +246,8 @@ try {
         $title = text_value($_POST, 'title', 600, true);
         $number = text_value($_POST, 'number', 300);
         $id = text_value($_POST, 'id', 36, true);
+        $section = $_POST['archived'] ?? '0';
+        if (!in_array($section, array('0', '1'), true)) fail('Выберите раздел для документа.');
         if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/D', $id)) fail('Откройте форму добавления заново.');
         $lock = write_lock($storage);
         $content = get_content($pdo);
@@ -246,12 +255,43 @@ try {
         if (count($content['licenses']) >= 100) fail('В реестре уже 100 документов. Удалите лишний документ перед добавлением.', 409);
         $upload = store_upload($storage);
         array_unshift($content['licenses'], array('id' => $id, 'title' => $title, 'description' => '', 'number' => $number,
-            'file' => $upload['url'], 'archived' => false, 'published' => true));
+            'file' => $upload['url'], 'archived' => $section === '1', 'published' => true));
         try {
             $content = write_content($pdo, $content, $localSQLite);
         } catch (Throwable $error) {
             unlink($upload['path']);
             throw $error;
+        }
+        fclose($lock);
+        respond($content);
+    }
+    if ($action === 'move-document') {
+        $body = read_json();
+        $id = text_value($body, 'id', 80, true);
+        $archived = $body['archived'] ?? null;
+        if (!is_bool($archived)) fail('Выберите раздел для документа.');
+        $lock = write_lock($storage);
+        $content = get_content($pdo);
+        foreach ($content['licenses'] as $index => $document) {
+            if ($document['id'] !== $id) continue;
+            if (!empty($document['archived']) !== $archived) {
+                $content['licenses'][$index]['archived'] = $archived;
+                $content = write_content($pdo, $content, $localSQLite);
+            }
+            fclose($lock);
+            respond($content);
+        }
+        fclose($lock);
+        fail('Документ уже удалён. Обновите список.', 404);
+    }
+    if ($action === 'set-archive') {
+        $enabled = read_json()['enabled'] ?? null;
+        if (!is_bool($enabled)) fail('Укажите, показывать ли архив на сайте.');
+        $lock = write_lock($storage);
+        $content = get_content($pdo);
+        if (archive_enabled($content) !== $enabled) {
+            $content['archiveEnabled'] = $enabled;
+            $content = write_content($pdo, $content, $localSQLite);
         }
         fclose($lock);
         respond($content);
@@ -281,6 +321,7 @@ try {
         $lock = write_lock($storage);
         $current = get_content($pdo);
         if ((int)$body['revision'] !== (int)$current['revision']) { flock($lock, LOCK_UN); fclose($lock); fail('Сайт уже изменён в другой вкладке. Обновите страницу перед сохранением.', 409); }
+        $body['archiveEnabled'] = archive_enabled($current);
         $body = write_content($pdo, $body, $localSQLite);
         fclose($lock);
         respond($body);
