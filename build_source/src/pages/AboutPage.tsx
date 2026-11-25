@@ -1,6 +1,6 @@
-import { ArrowUpRight, ClipboardList, Compass, Factory, Settings, Wrench } from 'lucide-react';
+import { ArrowUpRight, ClipboardList, Compass, Settings, Wrench } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { InnerAction, PagePath } from '../components/InnerPages';
+import { SectionHero } from '../components/InnerPages';
 import { Seo } from '../components/Shared';
 import { PHONE, PHONE_HREF } from '../components/Layout';
 
@@ -14,16 +14,12 @@ const stages = [
 export function AboutPage() {
   return <div className="inner-page about-editorial">
     <Seo title="О компании" description="ООО «СБ+» работает с октября 2003 года. Системы безопасности и контроля для нефтебаз и химических предприятий. Серпухов."/>
-    <div className="container"><PagePath current="О компании"/>
-      <section className="about-masthead">
-        <div className="about-masthead-copy"><span className="eyebrow">ООО «СБ+» · Серпухов</span><h1>Инженеры для объектов, где важна каждая деталь.</h1>
-          <p>Проектируем, устанавливаем и обслуживаем системы безопасности. Наши основные заказчики — нефтебазы и химкомбинаты.</p>
-          <InnerAction to="/documents">Посмотреть документы компании</InnerAction>
-        </div>
-        <figure className="about-industry"><img src="./images/chemical.jpg" alt="Резервуарный парк за ограждением промышленной площадки" fetchPriority="high"/><figcaption><Factory size={17}/> Промышленные площадки и резервуарные парки</figcaption></figure>
-        <div className="about-year"><strong>2003</strong><p>В октябре этого года в Серпухове основана компания «СБ+».</p></div>
-      </section>
-    </div>
+    <SectionHero current="О компании" eyebrow="ООО «СБ+» · Серпухов"
+      title={<>Инженеры для <span>промышленных объектов</span></>}
+      description="Проектируем, устанавливаем и обслуживаем системы безопасности. Наши основные заказчики — нефтебазы и химкомбинаты."
+      image={{ src: './images/chemical.jpg', position: '66% 53%' }}
+      actions={<Link className="button button-light" to="/documents">Документы компании<ArrowUpRight size={17} aria-hidden="true"/></Link>}
+      aside={<div className="about-year"><strong>2003</strong><span>Год основания компании</span></div>}/>
     <section className="inner-section about-process"><div className="container about-process-grid">
       <div className="inner-section-copy"><span className="eyebrow">Как работаем</span><h2>От первого осмотра до обслуживания</h2><p>Можно обсудить весь проект или подключить нас на конкретном этапе.</p></div>
       <div className="process-accordion">{stages.map(({ name, icon: Icon, description, result }, index) => <details key={name} open={index === 0 ? true : undefined}>

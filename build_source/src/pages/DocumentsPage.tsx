@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Archive, ArrowUpRight, FileCheck2, FileText, Search, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { InnerAction, PagePath } from '../components/InnerPages';
+import { InnerAction, SectionHero } from '../components/InnerPages';
 import { Seo } from '../components/Shared';
 import { useContent, type License } from '../context/ContentContext';
 
@@ -42,10 +42,11 @@ export function DocumentsPage() {
     .sort((a, b) => Number(a.archived) - Number(b.archived));
   return <div className="inner-page documents-page">
     <Seo title="Лицензии и документы" description="Реестр опубликованных документов СБ+ и архивных материалов. Поиск по названию и номеру."/>
-    <div className="container"><PagePath current="Лицензии"/>
-      <section className="registry-heading"><div><span className="eyebrow"><FileCheck2 size={16}/> Реестр документов</span><h1>Лицензии и документы</h1><p>Опубликованные документы СБ+ и материалы с прежнего сайта. Архивные документы отмечены отдельно.</p></div>
-        <div className="registry-counts"><div><strong>{counts.company}</strong><span>Документы СБ+</span></div><div><strong>{counts.archive}</strong><span>В архиве</span></div></div>
-      </section>
+    <SectionHero current="Лицензии"
+      title={<>Лицензии <span>и документы</span></>}
+      description="Опубликованные документы СБ+ и материалы с прежнего сайта. Архивные документы отмечены отдельно."
+      aside={<div className="registry-counts"><div><strong>{counts.company}</strong><span>Документы СБ+</span></div><div><strong>{counts.archive}</strong><span>В архиве</span></div></div>}/>
+    <div className="container inner-section">
       <section className="registry" aria-label="Поиск и просмотр документов">
         <div className="registry-toolbar"><div className="inner-pills" role="group" aria-label="Раздел реестра">
           {scopes.map(({ value, label }) => <button type="button" key={value} aria-pressed={scope === value} onClick={() => setScope(value)}>{label} <small>{counts[value]}</small></button>)}

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Mail } from 'lucide-react';
-import { PagePath } from '../components/InnerPages';
+import { SectionHero } from '../components/InnerPages';
 import { EMAIL } from '../components/Layout';
 import { Seo } from '../components/Shared';
 
@@ -24,14 +24,11 @@ function goToSection(id: string) {
 export function PrivacyPage() {
   return <div className="inner-page privacy-page">
     <Seo title="Конфиденциальность" description="Как ООО «СБ+» обрабатывает обращения с сайта poligonsb.ru, какие технические данные могут фиксироваться и как направить запрос о персональных данных."/>
-    <article className="container">
-      <PagePath current="Конфиденциальность"/>
-      <header className="privacy-heading">
-        <span className="eyebrow">ООО «СБ+» · poligonsb.ru</span>
-        <h1>Конфиденциальность</h1>
-        <p>Политика обработки персональных данных посетителей сайта и людей, которые обращаются в компанию по указанным на сайте контактам.</p>
-        <time dateTime="2026-11-15">Редакция от 15 ноября 2026 года</time>
-      </header>
+    <SectionHero current="Конфиденциальность"
+      title="Конфиденциальность"
+      description="Политика обработки персональных данных посетителей сайта и людей, которые обращаются в компанию по указанным на сайте контактам."
+      aside={<time className="section-hero-date" dateTime="2026-11-15">Редакция от 15 ноября 2026 года</time>}/>
+    <article className="container inner-section">
       <div className="privacy-layout">
         <nav className="privacy-nav" aria-label="Содержание политики">
           <strong>В этом разделе</strong>

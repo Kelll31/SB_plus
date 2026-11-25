@@ -12,11 +12,12 @@ export const motionTokens = {
 };
 
 const revealSelector = [
-  '.hero-copy > *', '.hero-visual', '.page-heading .container > :not(.breadcrumbs)',
+  '.hero-copy > *', '.hero-visual',
   '.section-heading > *', '.service-card', '.service-row', '.about-copy > *',
   '.process-step', '.license-card', '.post-card', '.value-card', '.contact-block',
   '.faq-grid > div:first-child', '.faq-list > details', '.cta-inner > *',
   '.director-panel > *', '.detail-grid > div > *', '.expertise-inner > *',
+  '.inner-section-copy', '.about-director', '.service-result', '.registry-foot', '.office-card',
 ].join(',');
 
 /** Progressive enhancement: content is visible until an observer is attached. */

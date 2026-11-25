@@ -1,6 +1,6 @@
 import { ArrowUpRight, Check } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
-import { InnerAction, PagePath } from '../components/InnerPages';
+import { InnerAction, SectionHero } from '../components/InnerPages';
 import { SERVICES } from '../constants/services';
 import { Seo } from '../components/Shared';
 import { NotFoundPage } from './ContentPages';
@@ -13,16 +13,23 @@ const preparation: Record<string, string[]> = {
   consulting: ['План или краткое описание площадки', 'Задачи, которые сейчас важнее всего', 'Что уже установлено на объекте'],
 };
 
+const serviceImages: Record<string, { src: string; position: string }> = {
+  cctv: { src: './images/security-camera.jpg', position: '40% 46%' },
+  skud: { src: './images/chemical.jpg', position: '42% 72%' },
+  ops: { src: './images/industrial.jpg', position: '84% 48%' },
+  maintenance: { src: './images/industrial.jpg', position: '34% 75%' },
+  consulting: { src: './images/contact-workspace.webp', position: '82% 74%' },
+};
+
 export function ServiceDetailPage() {
   const { id } = useParams();
   const service = SERVICES.find(item => item.id === id);
   if (!service) return <NotFoundPage/>;
   const contact = `/contacts?service=${service.id}`;
   return <div className="inner-page service-detail-editorial"><Seo title={service.title} description={service.desc}/>
-    <div className="service-detail-masthead"><div className="container"><PagePath current={service.title} parent={{ label: 'Услуги', href: '/services' }}/>
-      <div><span className="eyebrow">{service.label}</span><h1>{service.title}</h1><p>{service.desc}</p><InnerAction to={contact}>Обсудить эту услугу</InnerAction></div>
-      <service.icon size={194} strokeWidth={.55} aria-hidden="true"/>
-    </div></div>
+    <SectionHero current={service.title} parent={{ label: 'Услуги', href: '/services' }}
+      title={service.title} description={service.desc} image={serviceImages[service.id]}
+      actions={<Link className="button button-light" to={contact}>Обсудить эту услугу<ArrowUpRight size={17} aria-hidden="true"/></Link>}/>
     <section className="container inner-section service-detail-layout"><div>
       <h2>Что входит в работу</h2><p>{service.fullDesc}</p>
       <ol className="work-checklist">{service.features.map((feature, index) => <li key={feature}><span>{String(index + 1).padStart(2, '0')}</span>{feature}</li>)}</ol>

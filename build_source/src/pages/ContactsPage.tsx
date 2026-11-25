@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Check, Clipboard, FileText, Mail, MapPin, Phone, Route } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { PagePath } from '../components/InnerPages';
+import { SectionHero, SectionJump } from '../components/InnerPages';
 import { Seo } from '../components/Shared';
 import { EMAIL, PHONE, PHONE_HREF } from '../components/Layout';
 import { SERVICES } from '../constants/services';
@@ -60,14 +60,12 @@ export function ContactsPage() {
 
   return <div className="inner-page contact-editorial">
     <Seo title="Контакты" description="Связь с инженерами СБ+. Телефон, почта, адрес офиса в Серпухове и подготовка письма о проекте."/>
-    <div className="container"><PagePath current="Контакты"/>
-      <section className="contact-title"><span className="eyebrow">ООО «СБ+» · Контакты</span><h1>Обсудим ваш объект</h1><p>Позвоните техническому директору или подготовьте письмо с описанием задачи.</p>
-        <button className="inner-action section-jump contact-jump" type="button" onClick={() => {
-          const target = document.getElementById('compose-title');
-          target?.focus({ preventScroll: true });
-          target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-        }}>Перейти к письму<ArrowUpRight size={17} aria-hidden="true"/></button>
-      </section>
+    <SectionHero current="Контакты" eyebrow="ООО «СБ+» · Серпухов"
+      title={<>Обсудим <span>ваш объект</span></>}
+      description="Позвоните техническому директору или подготовьте письмо с описанием задачи."
+      image={{ src: './images/contact-workspace.webp', position: '70% 54%' }}
+      actions={<><SectionJump targetId="compose-title">Перейти к письму</SectionJump><a className="section-hero-link" href={PHONE_HREF}><Phone size={16} aria-hidden="true"/>Позвонить</a></>}/>
+    <div className="container inner-section">
       <div className="contact-split">
         <div className="contact-side">
           <section className="contact-direct"><Phone size={22} aria-hidden="true"/><span className="eyebrow">Прямая связь с инженером</span><a className="contact-primary-phone" href={PHONE_HREF}>{PHONE}<ArrowUpRight size={22}/></a><p>Эдуард Игоревич Куприков<br/>Технический директор</p><a className="contact-mail" href={`mailto:${EMAIL}`}><Mail size={17}/>{EMAIL}<ArrowUpRight size={15}/></a></section>

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ArrowUpRight, ChevronRight, Factory, SlidersHorizontal, Waypoints } from 'lucide-react';
+import { ArrowUpRight, SlidersHorizontal } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SERVICES } from '../constants/services';
-import { PagePath } from '../components/InnerPages';
+import { SectionHero, SectionJump } from '../components/InnerPages';
 import { Seo } from '../components/Shared';
 
 const tasks = [
@@ -18,27 +18,11 @@ export function ServicesPage() {
   const services = task.ids.map(id => SERVICES.find(service => service.id === id)!);
   return <div className="inner-page services-page">
     <Seo title="Услуги и решения" description="Проектирование, монтаж и обслуживание систем безопасности для нефтебаз, химических и других промышленных предприятий."/>
-    <section className="services-intro">
-      <div className="container">
-        <PagePath current="Услуги"/>
-        <div className="services-intro-grid">
-          <div className="services-intro-copy">
-            <span className="eyebrow"><Factory size={16}/> Системы безопасности предприятий</span>
-            <h1>Хорошая система начинается с задачи.</h1>
-            <p>Проектируем, устанавливаем и обслуживаем системы безопасности для нефтебаз, химкомбинатов и других предприятий.</p>
-            <button className="inner-action section-jump" type="button" onClick={() => {
-              const target = document.getElementById('choose-service');
-              target?.focus({ preventScroll: true });
-              target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-            }}>Подобрать решение<ChevronRight size={18} aria-hidden="true"/></button>
-          </div>
-          <figure className="services-photo">
-            <img src="./images/industrial.jpg" alt="Резервуары и трубопроводы на промышленной площадке" fetchPriority="high"/>
-            <figcaption><Waypoints size={19}/> Территория, оборудование и персонал</figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
+    <SectionHero current="Услуги" eyebrow="Проектирование · монтаж · обслуживание"
+      title={<>Системы безопасности<br/><span>для промышленности</span></>}
+      description="Оснащаем нефтебазы, химкомбинаты и другие предприятия. Подберём оборудование и состав работ под вашу площадку."
+      image={{ src: './images/industrial-pipe-gallery.webp', position: '64% 52%' }}
+      actions={<SectionJump targetId="choose-service">Подобрать решение</SectionJump>}/>
     <section className="inner-section container" aria-labelledby="choose-service">
       <div className="inner-section-copy"><span className="eyebrow"><SlidersHorizontal size={15}/> Подбор по задаче</span><h2 id="choose-service" tabIndex={-1}>Что нужно сделать на объекте?</h2></div>
       <div className="inner-pills" role="group" aria-label="Задача на объекте">
@@ -47,7 +31,7 @@ export function ServicesPage() {
       <p className="selector-description" role="status">{task.summary}</p>
       <div className="solution-list">{services.map(service => <Link to={`/services/${service.id}`} className="solution-line" key={service.id}>
         <span className="solution-line-icon"><service.icon size={26} strokeWidth={1.55} aria-hidden="true"/></span>
-        <div><h3>{service.title}</h3><p>{service.desc}</p></div><ChevronRight size={23} aria-hidden="true"/>
+        <div><h3>{service.title}</h3><p>{service.desc}</p></div><ArrowUpRight size={19} aria-hidden="true"/>
       </Link>)}</div>
     </section>
     <section className="inner-band"><div className="container inner-band-grid">
