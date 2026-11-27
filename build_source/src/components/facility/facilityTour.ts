@@ -27,6 +27,14 @@ export function demoTelemetry(progress: number) {
 export const SENSOR_COUNTS = { levels: 4, gases: 3, cameras: 4, fire: 2, access: 1 };
 export const CHANNEL_COUNT = Object.values(SENSOR_COUNTS).reduce((total, count) => total + count, 0);
 
+export const CONTROL_CHANNELS = [
+  { short: 'Уровень', label: 'Уровнемеры', count: SENSOR_COUNTS.levels, color: '#76ccb9' },
+  { short: 'Газ', label: 'Газоанализаторы', count: SENSOR_COUNTS.gases, color: '#e9bd7a' },
+  { short: 'Камеры', label: 'Видеонаблюдение', count: SENSOR_COUNTS.cameras, color: '#91b5dc' },
+  { short: 'Пожар', label: 'Пожарные извещатели', count: SENSOR_COUNTS.fire, color: '#e2a689' },
+  { short: 'Доступ', label: 'Контроль доступа', count: SENSOR_COUNTS.access, color: '#b6ce91' },
+] as const;
+
 export const CAMERA_STOPS = [
   { at: 0, position: [0, 22, .61], target: [0, 0, .6] },
   { at: .23, position: [-10.5, 5.8, 11.8], target: [-.5, 1.65, -.7] },

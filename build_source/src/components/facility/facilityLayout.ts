@@ -3,8 +3,14 @@ export const SITE_TANKS = [
   [-5.8, -2.8, 1.65, 3], [-1.8, -2.8, 1.65, 3],
   [-5.8, 1.8, 1.4, 2.45], [-1.8, 1.8, 1.4, 2.45],
 ] as const;
+export const TANK_SHELL_COURSES = 4;
 export const TANK_BUND = { west: -8.05, east: .45, north: -5.24, south: 4.1 };
 export const ROAD = { x: 2.35, z: 0, width: 2.1, depth: 10.8 };
+export const SERVICE_TRUCK = { x: ROAD.x + .48, startZ: 4.25, parkedZ: -4.12, wheelRadius: .135 };
+export function serviceTruckPosition(progress: number) {
+  const t = Math.min(1, Math.max(0, (progress - .22) / .32));
+  return SERVICE_TRUCK.startZ + (SERVICE_TRUCK.parkedZ - SERVICE_TRUCK.startZ) * t * t * (3 - 2 * t);
+}
 export const CONTROL_POST = { x: 6.12, z: 5.31, width: 4.25, depth: 4.08, height: 2.78 };
 export const CONTROL_FRONT = CONTROL_POST.depth / 2;
 export const CONTROL_FLOOR = .16;

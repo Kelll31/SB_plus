@@ -8,6 +8,9 @@ build_source/public/api/config.php
 build_source/public/api/storage/*
 !build_source/public/api/storage/.htaccess
 build_source/dist/
+# Stage only the bundles from the current release in the web root.
+/assets/*-????????.js
+/assets/*-????????.css
 node_modules/
 api/config.php
 api/storage/*

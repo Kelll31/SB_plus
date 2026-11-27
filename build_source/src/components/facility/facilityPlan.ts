@@ -75,7 +75,29 @@ export function createSitePlan() {
   path([[-4.6, 7.5], [-3.5, 7.5]], '#789888', 2, [6, 5]); text('Ограждение', -3.3, 7.57, 17, '#aac3ac', 'left');
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
   const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false });
+  const scanPosition = { value: -.1 }, scanStrength = { value: 0 };
+  material.onBeforeCompile = shader => {
+    shader.uniforms.scanPosition = scanPosition;
+    shader.uniforms.scanStrength = scanStrength;
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
+      uniform float scanPosition;
+      uniform float scanStrength;
+      void main() {`)
+      .replace('#include <map_fragment>', `
+        #include <map_fragment>
+        float scanDistance = abs(vMapUv.x - scanPosition);
+        float scanCore = 1.0 - smoothstep(0.002, 0.011, scanDistance);
+        float scanGlow = 1.0 - smoothstep(0.0, 0.065, scanDistance);
+        diffuseColor.rgb += vec3(0.14, 0.31, 0.22) * scanStrength * (scanCore * 0.35 + scanGlow * 0.31);
+      `);
+  };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2048 / scale, 1536 / scale), material);
   mesh.rotation.x = -Math.PI / 2; mesh.position.y = .04;
-  return { mesh, material, texture };
+  const update = (progress: number) => {
+    material.opacity = 1 - THREE.MathUtils.smoothstep(progress, .07, .195);
+    mesh.visible = material.opacity > .001;
+    scanPosition.value = -.08 + 1.16 * THREE.MathUtils.smoothstep(progress, .014, .154);
+    scanStrength.value = THREE.MathUtils.smoothstep(progress, .014, .052) * (1 - THREE.MathUtils.smoothstep(progress, .126, .172));
+  };
+  return { mesh, update, texture };
 }

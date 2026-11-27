@@ -1,65 +1,6 @@
 import * as THREE from 'three';
-import { CHANNEL_COUNT, SENSOR_COUNTS, demoTelemetry } from './facilityTour';
+import { CHANNEL_COUNT, CONTROL_CHANNELS, demoTelemetry } from './facilityTour';
 import { GAS_LOCATIONS } from './facilityLayout';
-
-export function surfaceTexture(kind: 'metal' | 'concrete' | 'asphalt') {
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
-  const image = ctx.createImageData(512, 512);
-  let seed = 16273;
-  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const base = kind === 'metal' ? 205 : kind === 'concrete' ? 153 : 81;
-  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
-    const i = (y * 512 + x) * 4;
-    const n = (random() - .5) * (kind === 'metal' ? 12 : 32);
-    const streak = kind === 'metal' ? Math.sin(x * .19) * 4 + Math.sin(x * .037) * 7 : 0;
-    image.data[i] = base + n + streak;
-    image.data[i + 1] = base + n + streak + 2;
-    image.data[i + 2] = base + n + streak - 2;
-    image.data[i + 3] = 255;
-  }
-  ctx.putImageData(image, 0, 0);
-  if (kind === 'metal') {
-    // Painted steel: broad uneven weathering, fine welds, rain runoff and a
-    // darker foot course. Large-scale variation survives distant views.
-    ctx.fillStyle = '#deded2'; ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 95; i++) {
-      const x = random() * 512, y = random() * 512, radius = 18 + random() * 90;
-      const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
-      gradient.addColorStop(0, `rgba(89,84,68,${.025 + random() * .07})`); gradient.addColorStop(1, 'rgba(89,84,68,0)');
-      ctx.fillStyle = gradient; ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-    }
-    for (let row = 0; row < 4; row++) {
-      const y = row * 128;
-      ctx.fillStyle = '#65665445'; ctx.fillRect(0, y, 512, 1.2);
-      ctx.fillStyle = '#ffffff50'; ctx.fillRect(0, y + 2, 512, 1);
-      for (let column = 0; column < 8; column++) {
-        const x = (column * 64 + (row % 2) * 32) % 512;
-        ctx.fillStyle = '#69716929'; ctx.fillRect(x, y, .8, 128);
-        if (random() > .45) {
-          const stain = ctx.createLinearGradient(0, y, 0, y + 70);
-          stain.addColorStop(0, '#735e3f30'); stain.addColorStop(1, '#735e3f00');
-          ctx.fillStyle = stain; ctx.fillRect(x - 2, y + 2, 4 + random() * 4, 70);
-        }
-      }
-    }
-    for (let i = 0; i < 300; i++) {
-      ctx.fillStyle = `rgba(73,75,67,${random() * .055})`;
-      ctx.fillRect(random() * 512, 0, .4 + random(), 40 + random() * 470);
-    }
-    const foot = ctx.createLinearGradient(0, 435, 0, 512);
-    foot.addColorStop(0, '#555c4500'); foot.addColorStop(1, '#555c4555');
-    ctx.fillStyle = foot; ctx.fillRect(0, 435, 512, 77);
-  }
-  if (kind === 'concrete') {
-    ctx.strokeStyle = '#53585230'; ctx.lineWidth = 1;
-    for (let y = 0; y < 512; y += 128) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke(); }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  return texture;
-}
 
 export function tankDecal(index: number) {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 256;
@@ -69,6 +10,53 @@ export function tankDecal(index: number) {
   ctx.fillStyle = '#456553'; ctx.font = '26px Arial'; ctx.fillText('РЕЗЕРВУАРНЫЙ ПАРК', 256, 157);
   ctx.fillRect(50, 190, 412, 5);
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+export function makeContactShadowMap() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(25, 35, 33, .72)');
+  gradient.addColorStop(.52, 'rgba(25, 35, 33, .63)');
+  gradient.addColorStop(.76, 'rgba(25, 35, 33, .36)');
+  gradient.addColorStop(.92, 'rgba(25, 35, 33, .12)');
+  gradient.addColorStop(1, 'rgba(25, 35, 33, 0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+export function makeLiquidNormalMap() {
+  const canvas = document.createElement('canvas');
+  const size = 128;
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(size, size);
+  const waves = [[2, 5, .22], [-7, 3, .14], [11, 8, .05]];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let nx = 0, ny = 0;
+      for (const [dx, dy, amplitude] of waves) {
+        const slope = Math.cos((x * dx + y * dy) * Math.PI * 2 / size) * amplitude / Math.hypot(dx, dy);
+        nx += dx * slope;
+        ny += dy * slope;
+      }
+      const normalLength = Math.hypot(nx, ny, 1);
+      const offset = (y * size + x) * 4;
+      image.data[offset] = (nx / normalLength * .5 + .5) * 255;
+      image.data[offset + 1] = (ny / normalLength * .5 + .5) * 255;
+      image.data[offset + 2] = (.5 / normalLength + .5) * 255;
+      image.data[offset + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2.35, 2.35);
   return texture;
 }
 
@@ -85,13 +73,30 @@ export function makeRoomSign(title: string, subtitle: string, aspect: number) {
   return texture;
 }
 
-const controlGroups = [
-  { short: 'Уровень', label: 'Уровнемеры', count: SENSOR_COUNTS.levels, color: '#76ccb9' },
-  { short: 'Газ', label: 'Газоанализаторы', count: SENSOR_COUNTS.gases, color: '#e9bd7a' },
-  { short: 'Камеры', label: 'Видеонаблюдение', count: SENSOR_COUNTS.cameras, color: '#91b5dc' },
-  { short: 'Пожар', label: 'Пожарные извещатели', count: SENSOR_COUNTS.fire, color: '#e2a689' },
-  { short: 'Доступ', label: 'Контроль доступа', count: SENSOR_COUNTS.access, color: '#b6ce91' },
-];
+export function makeDeviceDisplay(label: string, digits: number, color: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 192;
+  canvas.height = 80;
+  const ctx = canvas.getContext('2d')!;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  let previous = '';
+  const update = (value: number) => {
+    const reading = value.toFixed(digits);
+    if (reading === previous) return;
+    previous = reading;
+    ctx.fillStyle = '#132a29';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = color;
+    ctx.font = 'bold 43px monospace';
+    ctx.fillText(reading, 13, 54);
+    ctx.font = 'bold 19px Arial';
+    ctx.fillText(label, 133, 54);
+    ctx.fillRect(13, 66, 166, 3);
+    texture.needsUpdate = true;
+  };
+  return { texture, update };
+}
 
 export function makeControlScreen(index: number) {
   const canvas = document.createElement('canvas');
@@ -108,9 +113,8 @@ export function makeControlScreen(index: number) {
     ctx.fillStyle = color; ctx.fillRect(x, y, w, h);
   };
   let previous = '';
-  const update = (progress: number, time = 0) => {
-    const values = demoTelemetry(progress);
-    const frame = Math.floor(time * 10);
+  const update = (values: ReturnType<typeof demoTelemetry>, time = 0) => {
+    const frame = Math.floor(time * 20);
     const key = [values.levels.join(), values.gases.join(), String(frame), 'static'][index];
     if (previous === key) return;
     previous = key;
@@ -139,7 +143,7 @@ export function makeControlScreen(index: number) {
       label('% НКПР', 628, y + 41, 19, '#b7bdb0');
     });
     if (index === 2) {
-      controlGroups.forEach((group, i) => {
+      CONTROL_CHANNELS.forEach((group, i) => {
         const x = 28 + i * 145;
         panel(x, 129, 132, 77, '#172f2d');
         panel(x, 129, 132, 3, group.color);
@@ -149,7 +153,7 @@ export function makeControlScreen(index: number) {
           const channelX = x + 66 + (j - (group.count - 1) / 2) * spacing;
           panel(channelX, 174, 8, 8, group.color);
           panel(channelX + 3, 182, 1, 68, '#50746d');
-          const packet = ((frame + i * 4 + j * 3) % 20) / 20;
+          const packet = ((frame + i * 8 + j * 6) % 40) / 40;
           panel(channelX + 1, 190 + packet * 54, 5, 5, group.color);
         }
       });
@@ -162,7 +166,7 @@ export function makeControlScreen(index: number) {
       panel(28, 122, 148, 230, '#21392f');
       label(String(CHANNEL_COUNT), 49, 226, 73, accent, true);
       label('каналов', 51, 260, 21, '#c5d4bd');
-      controlGroups.forEach((group, i) => {
+      CONTROL_CHANNELS.forEach((group, i) => {
         const y = 122 + i * 46;
         panel(193, y, 547, 40, '#162d29');
         panel(209, y + 15, 9, 9, group.color);
@@ -174,6 +178,6 @@ export function makeControlScreen(index: number) {
     label('Демонстрационные показания', 28, 395, 16, '#a4beb2');
     texture.needsUpdate = true;
   };
-  update(1);
+  update(demoTelemetry(1));
   return { texture, update };
 }

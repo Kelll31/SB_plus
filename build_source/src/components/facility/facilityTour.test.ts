@@ -2,14 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, CylinderGeometry, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { flightOrientation, sampleFacilityCamera, sampleFlight } from './facilityFlightPath';
+import { createFlightPlayback, tourProgressAt, TOUR_DURATION_MS } from './facilityPlayback';
 import { pipeCurve } from './facilityGeometry';
 import {
   CONTROL_DOOR, CONTROL_ENTRY_AT, CONTROL_FRONT, CONTROL_FURNITURE, CONTROL_POST, CONTROL_SHELL,
   GAS_LOCATIONS, HALL_ROOF, HEADERS, HEADER_ROUTES, PROCESS_HALL, PUMP_DISCHARGE_ROUTES,
-  PUMP_INTAKE_ROUTES, PUMP_PAD, PUMP_X, RACK_FEET_Z, RACK_X, ROAD, SITE_TANKS,
-  SITE_FENCE, TANK_BUND, VESSEL_RADIUS, VESSEL_SUPPLY_ROUTES, VESSEL_X, VESSEL_Z, controlDoorOpening, roofHeightAt, tankLadderDirection, tankOutletDirection,
+  PUMP_INTAKE_ROUTES, PUMP_PAD, PUMP_X, RACK_FEET_Z, RACK_X, ROAD, SERVICE_TRUCK, SITE_TANKS,
+  SITE_FENCE, TANK_BUND, VESSEL_RADIUS, VESSEL_SUPPLY_ROUTES, VESSEL_X, VESSEL_Z, controlDoorOpening, roofHeightAt, serviceTruckPosition, tankLadderDirection, tankOutletDirection,
 } from './facilityLayout';
-import { CAMERA_STOPS, CHANNEL_COUNT, chapterAt, clampProgress, demoTelemetry, tourChapters } from './facilityTour';
+import { CAMERA_STOPS, CHANNEL_COUNT, CONTROL_CHANNELS, chapterAt, clampProgress, demoTelemetry, tourChapters } from './facilityTour';
 import { tankAccessLayout } from './facilityTankAccess';
 
 test('each chapter button lands on its own chapter and exact camera stop', () => {
@@ -17,6 +18,49 @@ test('each chapter button lands on its own chapter and exact camera stop', () =>
     assert.equal(chapterAt(chapter.progress), index);
     assert.equal(CAMERA_STOPS[index].at, chapter.progress);
   });
+});
+
+test('autoplay holds its authored views and reaches the control room in 48 seconds', () => {
+  assert.equal(TOUR_DURATION_MS, 48000);
+  const holds = [[0, 780], [8200, 9520], [16200, 18310], [25300, 27410], [34400, 36210], [46900, 48000]];
+  tourChapters.forEach(({ progress }, index) => {
+    assert.equal(tourProgressAt(holds[index][0]), progress);
+    assert.equal(tourProgressAt(holds[index][1]), progress);
+  });
+  let previous = 0;
+  for (let time = 0; time <= TOUR_DURATION_MS; time += 16) {
+    const progress = tourProgressAt(time);
+    assert.ok(progress >= previous - 1e-12 && progress - previous < .002);
+    previous = progress;
+  }
+  assert.equal(previous, 1);
+});
+
+test('starting autoplay from manual scrolling preserves the current view', () => {
+  for (const position of [.03, .23, .389, .45, .611, .81, .927, .97]) {
+    const playback = createFlightPlayback(position);
+    assert.ok(Math.abs(playback.at(0) - position) < 1e-7);
+    assert.ok(playback.at(playback.duration / 2) >= position);
+    assert.equal(playback.at(playback.duration), 1);
+  }
+  const replay = createFlightPlayback(1);
+  assert.equal(replay.replay, true);
+  assert.equal(replay.at(0), 0);
+  assert.equal(replay.duration, TOUR_DURATION_MS);
+});
+
+test('the service truck stays in its lane and clears both ends of the road', () => {
+  const halfWidth = .411;
+  assert.ok(SERVICE_TRUCK.x - halfWidth > ROAD.x);
+  assert.ok(SERVICE_TRUCK.x + halfWidth < ROAD.x + ROAD.width / 2);
+  let previous = SERVICE_TRUCK.startZ;
+  for (let frame = 0; frame <= 1000; frame++) {
+    const z = serviceTruckPosition(frame / 1000);
+    assert.ok(z + .84 < ROAD.z + ROAD.depth / 2 && z - .71 > ROAD.z - ROAD.depth / 2);
+    assert.ok(z <= previous + 1e-12);
+    previous = z;
+  }
+  assert.ok(Math.abs(previous - SERVICE_TRUCK.parkedZ) < 1e-12);
 });
 
 test('invalid and out-of-range progress cannot corrupt scene or telemetry', () => {
@@ -41,6 +85,7 @@ test('readouts are reversible and remain valid for the complete flight', () => {
 
 test('control wall accounts for all fourteen modeled channels', () => {
   assert.equal(CHANNEL_COUNT, 4 + 3 + 4 + 2 + 1);
+  assert.equal(CONTROL_CHANNELS.reduce((sum, channel) => sum + channel.count, 0), CHANNEL_COUNT);
 });
 
 test('flight stays outside tanks and the closed control-room roof', () => {
@@ -73,6 +118,20 @@ test('return to the vertical plan has no camera orientation discontinuity', () =
     const next = flightOrientation(p, eye, focus);
     assert.ok(previous.angleTo(next) < .08, `camera snaps at ${p}`);
     previous = next;
+  }
+});
+
+test('camera and focus velocities match across the shot and doorway joins', () => {
+  const step = .00001;
+  for (const progress of [...CAMERA_STOPS.slice(1, -1).map(stop => stop.at), .906]) {
+    const before = sampleFlight(progress - step);
+    const at = sampleFlight(progress);
+    const after = sampleFlight(progress + step);
+    for (const property of ['eye', 'focus'] as const) {
+      const arriving = at[property].clone().sub(before[property]).divideScalar(step);
+      const departing = after[property].clone().sub(at[property]).divideScalar(step);
+      assert.ok(arriving.distanceTo(departing) < .08, `${property} changes velocity at ${progress}`);
+    }
   }
 });
 
